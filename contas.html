@@ -13,7 +13,9 @@ const SUPABASE_URL="https://goxoigflninemzntzvqp.supabase.co";
 const SUPABASE_KEY="sb_publishable_li4lbnOGtlB7D1f9vUaB7w_q80QKYSb";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
-const errorText=e=>{if(e==null)return "Erro desconhecido.";if(typeof e==="string")return e;if(e.message&&typeof e.message==="string")return e.message;if(e.error&&typeof e.error==="string")return e.error;try{return JSON.stringify(e)}catch{return String(e)}};\nconst showMsg=(value,isError=false)=>{$("accountsMsg").classList.toggle("error",isError);$("accountsMsg").textContent=errorText(value)};\nconst esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const errorText=e=>{if(e==null)return "Erro desconhecido.";if(typeof e==="string")return e;if(e.message&&typeof e.message==="string")return e.message;if(e.error&&typeof e.error==="string")return e.error;try{return JSON.stringify(e)}catch{return String(e)}};
+const showMsg=(value,isError=false)=>{$("accountsMsg").classList.toggle("error",isError);$("accountsMsg").textContent=errorText(value)};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 $("closeWindow").onclick=()=>window.close();
 const manageUrl=SUPABASE_URL+"/functions/v1/cronograma-manage-agents";
 async function manageAccounts(payload){const {data:{session},error:sessionError}=await db.auth.getSession();if(sessionError)throw sessionError;if(!session)throw new Error("Sessão não encontrada nesta janela. Feche-a, entre novamente no Cronograma como CMD e abra Gerenciar contas.");const {data,error}=await db.functions.invoke("cronograma-manage-agents",{body:payload});if(error){let detail=error.message||"Falha ao chamar o serviço de contas.";try{const ctx=error.context;if(ctx){const body=await ctx.json();if(body?.error)detail=body.error}}catch{}throw new Error(detail)}if(data?.error)throw new Error(data.error);return data||{}}

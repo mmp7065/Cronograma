@@ -63,6 +63,6 @@ function editAccount(a){const code=prompt("Identificação:",a.agent_code);if(co
 $("createAgentBtn").onclick=async()=>{try{await manageAccounts({action:"create",agent_code:$("newAgentCode").value,display_name:$("newAgentName").value,role:$("newAgentRole").value,department:$("newAgentDepartment").value});$("accountsMsg").textContent="Conta criada. Senha inicial: "+$("newAgentCode").value.toLowerCase().replace("-","")+"no";$("newAgentCode").value="";$("newAgentName").value="";$("newAgentDepartment").value="";await refreshAccounts()}catch(e){$("accountsMsg").textContent=e.message}};
 \nfunction section(title,body){return '<h3>'+title+'</h3><p>'+esc(body||"—")+'</p>'}
 document.addEventListener("keydown",e=>{if($("presentation").classList.contains("hidden"))return;if(e.key==="ArrowRight")$("nextSlide").click();if(e.key==="ArrowLeft")$("prevSlide").click();if(e.key==="Escape")$("exitPresent").click()});
-db.auth.onAuthStateChange((_e,session)=>{if(!session){user=null;showAuth()}else{user=session.user;showApp();loadPlans()}});
+db.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"||!session){user=null;showAuth()}});
 auth();
 </script></body></html>

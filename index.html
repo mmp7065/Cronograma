@@ -11,6 +11,7 @@
 
 
 /* INF e CTD: acesso somente para apresentação */
+#appView.viewer-mode #deletePlanBtn { display:none !important; }
 #appView.viewer-mode > .panel,
 #appView.viewer-mode > .grid,
 #appView.viewer-mode #newPlanBtn { display:none !important; }
@@ -18,7 +19,7 @@
 <body>
 <header class="top"><div class="brand">NOVA <b>ORDEM</b> <span class="muted">/ CRONOGRAMAS</span></div><div class="topright"><span id="userLabel" class="muted"></span><div id="adminAccess" class="admin-access hidden"><button id="accountsBtn" type="button">⚙ GERENCIAR CONTAS ↗</button></div><button id="logoutBtn" class="hidden">Sair</button></div></header>
 <section id="authView" class="login panel"><div class="eyebrow">ACESSO AO SISTEMA</div><h1>Cronogramas</h1><p class="muted">Entre com sua conta para criar, editar e apresentar cronogramas sincronizados.</p><form id="loginForm"><div class="field"><label>Identificação</label><input id="agentId" type="text" autocomplete="username" placeholder="INF-001" required></div><div class="field"><label>Senha</label><input id="password" type="password" autocomplete="current-password" required></div><div class="actions"><button class="primary" id="loginBtn" type="submit">Entrar</button></div></form><p id="authMsg" class="muted"></p></section>
-<main id="appView" class="wrap hidden"><div class="head"><div><div class="eyebrow">CENTRO DE COMANDO / PLANEJAMENTO</div><h1 id="planTitle">Novo cronograma</h1><p class="muted">Monte os dias, organize as informações e apresente como uma sequência de slides.</p></div><div class="actions"><button id="presentBtn" class="primary">▶ Modo de apresentação</button><button id="newPlanBtn">＋ Novo cronograma</button></div></div>
+<main id="appView" class="wrap hidden"><div class="head"><div><div class="eyebrow">CENTRO DE COMANDO / PLANEJAMENTO</div><h1 id="planTitle">Novo cronograma</h1><p class="muted">Monte os dias, organize as informações e apresente como uma sequência de slides.</p></div><div class="actions"><button id="presentBtn" class="primary">▶ Modo de apresentação</button><button id="newPlanBtn">＋ Novo cronograma</button><button id="deletePlanBtn" class="danger">Excluir cronograma</button></div></div>
 
 <div class="panel" style="margin-bottom:16px"><div class="formgrid"><div class="field"><label>Nome da apresentação</label><input id="titleInput" placeholder="Ex.: Planejamento semanal — Semana 01"></div><div class="field"><label>Descrição / período</label><input id="descInput" placeholder="Ex.: 30 de novembro a 04 de dezembro"></div></div><div class="actions"><button class="primary" id="savePlanBtn">Salvar cronograma</button><span id="saveState" class="status"></span></div></div>
 <div class="grid"><aside class="panel"><div class="eyebrow">ESTRUTURA</div><h2 style="margin-top:7px">Dias do cronograma</h2><div id="dayList" class="list"></div><div class="actions" style="margin-top:14px"><button class="primary" id="addDayBtn">＋ Adicionar dia</button></div><p class="muted" style="font-size:12px;margin-top:15px">Os dias são independentes e podem ser reordenados na edição.</p></aside>
@@ -49,6 +50,23 @@ function fillEditor(){const d=days.find(x=>x.id===selected);$("emptyEditor").cla
 $("savePlanBtn").onclick=async()=>{if(!canEdit())return;const {error}=await db.from("cronogramas").update({titulo:$("titleInput").value,descricao:$("descInput").value}).eq("id",plan.id);if(error)toast(error.message);else{plan.titulo=$("titleInput").value;plan.descricao=$("descInput").value;$("planTitle").textContent=plan.titulo;$("saveState").textContent="Salvo no banco";setTimeout(()=>$("saveState").textContent="",2200);await loadPlanList()}};
 async function loadPlanList(){const {data}=await db.from("cronogramas").select("*").order("updated_at",{ascending:false});plans=data||[];renderPlanPicker()}
 $("newPlanBtn").onclick=()=>{if(canEdit())createPlan()};
+$("deletePlanBtn").onclick=async()=>{
+ if(!canEdit()||!plan)return;
+ const title=plan.titulo||"este cronograma";
+ if(!confirm('Tem certeza que deseja excluir "'+title+'" e todos os seus dias? Esta ação não pode ser desfeita.'))return;
+ const btn=$("deletePlanBtn");btn.disabled=true;btn.textContent="Excluindo...";
+ try{
+  const {error:daysError}=await db.from("cronograma_dias").delete().eq("cronograma_id",plan.id);
+  if(daysError)throw daysError;
+  const {error:planError}=await db.from("cronogramas").delete().eq("id",plan.id);
+  if(planError)throw planError;
+  const deletedId=plan.id;
+  plans=plans.filter(p=>p.id!==deletedId);plan=null;days=[];selected=null;
+  if(plans.length)await openPlan(plans[0].id);else await createPlan(false);
+  toast("Cronograma excluído com sucesso.");
+ }catch(err){toast(err?.message||"Não foi possível excluir o cronograma.");}
+ finally{btn.disabled=false;btn.textContent="Excluir cronograma";}
+};
 $("addDayBtn").onclick=async()=>{if(!canEdit())return;const d={cronograma_id:plan.id,ordem:days.length,dia:"NOVO DIA",objetivo:"",desenvolvimento:"",foco_principal:"",resultado_esperado:"",agentes:[],prioridade:"ALTA"};const {data,error}=await db.from("cronograma_dias").insert(d).select().single();if(error){toast(error.message);return}days.push(data);selected=data.id;renderDays();fillEditor()};
 $("saveDayBtn").onclick=saveDay;
 async function saveDay(){if(!canEdit())return;const d=days.find(x=>x.id===selected);if(!d)return;const patch={dia:$("dayName").value,data:$("dayDate").value||null,objetivo:$("objective").value,desenvolvimento:$("development").value,foco_principal:$("focus").value,resultado_esperado:$("result").value,prioridade:$("priority").value,agentes:$("agents").value.split(",").map(x=>x.trim()).filter(Boolean)};const {data,error}=await db.from("cronograma_dias").update(patch).eq("id",d.id).select().single();if(error){toast(error.message);return}Object.assign(d,data);renderDays();fillEditor();$("daySaveState").textContent="Salvo";setTimeout(()=>$("daySaveState").textContent="",1800)}
